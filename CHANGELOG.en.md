@@ -4,6 +4,13 @@
   <a href="CHANGELOG.md">繁體中文</a> · <strong>English</strong>
 </p>
 
+## 0.1.3 — 2027-01-01
+
+Updates no longer make you allow access again.
+
+- BarBeQ is now signed with a fixed certificate, so macOS recognizes an updated copy as the same app and keeps its permission.
+- You need to allow access one last time after this update: remove BarBeQ from the System & App Protection Override list in System Settings, then add it back.
+
 ## 0.1.2 — 2027-01-01
 
 Fixes the Allow button doing nothing on macOS 27.3.

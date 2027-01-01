@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <sub>0.1.2 測試版 · macOS 27 以上 · Apple 晶片 · 介面為繁體中文 · 免費、MIT 授權</sub>
+  <sub>0.1.3 測試版 · macOS 27 以上 · Apple 晶片 · 介面為繁體中文 · 免費、MIT 授權</sub>
 </p>
 
 <p align="center">
@@ -82,7 +82,7 @@ App 越裝越多，選單列就越擠。BarBeQ 把它們像烤肉一樣串起來
 
 在烤肉串上按右鍵，選「檢查更新…」，或到「設定 → 關於」打開每日檢查（預設關閉）。你確認後才會下載、核對簽章並重新啟動。
 
-更新後如果「圖示」頁又要求權限，請在系統設定的清單裡移除 BarBeQ，再重新加入一次。從 0.1 升級需要手動下載安裝一次。
+從 0.1.2 或更早的版本更新後，要重新允許一次權限：在系統設定的清單裡移除 BarBeQ，再重新加入。之後的更新會保留權限。從 0.1 升級需要手動下載安裝一次。
 
 ## 已知限制
 
@@ -114,7 +114,7 @@ swiftc -swift-version 5 Sources/Rules.swift Tests/main.swift -o build/rules && .
 
 `Tests/integration.sh` 會真的改變選單列、截圖，並在 `/Applications` 暫放兩個測試 App。執行前請先結束 BarBeQ。
 
-發布時，先遞增 `Info.plist` 的版本與 build，再執行 `SIGN_IDENTITY=- ./build.sh` 和 `python3 -I tools/make-appcast.py`。把 `build/BarBeQ.dmg` 和 `build/appcast.xml` 一起附到最新的 Release。自行分支發布時，請換掉識別碼、簽署金鑰和更新網址。
+發布時，先遞增 `Info.plist` 的版本與 build，再執行 `SIGN_IDENTITY="BarBeQ Release Signing" ./build.sh` 和 `python3 -I tools/make-appcast.py`。把 `build/BarBeQ.dmg` 和 `build/appcast.xml` 一起附到最新的 Release。自行分支發布時，請換掉識別碼、簽章憑證、簽署金鑰和更新網址。
 
 </details>
 

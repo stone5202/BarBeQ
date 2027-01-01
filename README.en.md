@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <sub>0.1.2 beta · macOS 27 or later · Apple silicon · Interface in Traditional Chinese · Free, MIT License</sub>
+  <sub>0.1.3 beta · macOS 27 or later · Apple silicon · Interface in Traditional Chinese · Free, MIT License</sub>
 </p>
 
 <p align="center">
@@ -82,7 +82,7 @@ Starting with 27.3, macOS no longer shows a prompt for this permission, so you n
 
 Right-click the skewer and choose 檢查更新… (Check for Updates), or turn on daily checks in 設定 → 關於 (Settings → About). Daily checks are off by default. An update is downloaded, verified and installed only after you confirm.
 
-If BarBeQ asks for access again after an update, remove it from the list in System Settings and add it back. Upgrading from 0.1 requires one manual download.
+After updating from 0.1.2 or earlier, allow access one more time: remove BarBeQ from the list in System Settings and add it back. Later updates keep the permission. Upgrading from 0.1 requires one manual download.
 
 ## Known limitations
 
@@ -114,7 +114,7 @@ swiftc -swift-version 5 Sources/Rules.swift Tests/main.swift -o build/rules && .
 
 `Tests/integration.sh` changes the real menu bar, takes screenshots and places two temporary apps in `/Applications`. Quit BarBeQ before running it.
 
-To publish, increment the version and build in `Info.plist`, then run `SIGN_IDENTITY=- ./build.sh` and `python3 -I tools/make-appcast.py`. Attach both `build/BarBeQ.dmg` and `build/appcast.xml` to the latest release. Forks should use their own bundle ID, signing key and update URL.
+To publish, increment the version and build in `Info.plist`, then run `SIGN_IDENTITY="BarBeQ Release Signing" ./build.sh` and `python3 -I tools/make-appcast.py`. Attach both `build/BarBeQ.dmg` and `build/appcast.xml` to the latest release. Forks should use their own bundle ID, signing certificate, update key and update URL.
 
 </details>
 

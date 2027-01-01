@@ -1,4 +1,4 @@
-"""Package an ad hoc release and sign both the DMG and the Sparkle feed."""
+"""Package a release and sign both the DMG and the Sparkle feed."""
 import email.utils
 import os
 from pathlib import Path
@@ -17,10 +17,12 @@ version = info["CFBundleShortVersionString"]
 build = info["CFBundleVersion"]
 account = info["CFBundleIdentifier"]
 sign = ["Vendor/Sparkle/bin/sign_update", "--account", account]
-if b"Signature=adhoc" not in subprocess.check_output(
-    ["codesign", "-dv", app], stderr=subprocess.STDOUT
+# 每版都要用同一張憑證。換掉的話，使用者更新後要重新允許權限。
+CERTIFICATE = b"2e6a9ccc1ee9aeebddec7d93839a50325924afa8"
+if b'certificate leaf = H"' + CERTIFICATE + b'"' not in subprocess.check_output(
+    ["codesign", "-d", "-r-", app], stderr=subprocess.STDOUT
 ):
-    raise SystemExit("請以 SIGN_IDENTITY=- ./build.sh 建置公開版。")
+    raise SystemExit("請以 SIGN_IDENTITY='BarBeQ Release Signing' ./build.sh 建置公開版。")
 key = subprocess.check_output(
     ["Vendor/Sparkle/bin/generate_keys", "--account", account, "-p"], text=True
 ).strip()

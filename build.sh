@@ -1,6 +1,7 @@
 #!/bin/bash
 # 建置 BarBeQ.app 到 build/。需要 Xcode，只用它的命令列工具。
 # 有開發憑證就用它簽，重新建置後「輔助使用」權限才不會失效。
+# 公開版用固定的自簽憑證，更新後權限才會保留：SIGN_IDENTITY="BarBeQ Release Signing" ./build.sh
 set -euo pipefail
 cd "$(dirname "$0")"
 if [ -z "${DEVELOPER_DIR:-}" ] && [ -d /Applications/Xcode.app/Contents/Developer ]; then export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer; fi

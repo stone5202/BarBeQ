@@ -18,8 +18,8 @@ func shot() -> [UInt8] {
     context.draw(image.cgImage!, in: CGRect(x: 0, y: 0, width: w, height: h))
     return pixels
 }
-/// 測試圖示的洋紅色點數，完整顯示時約 960 點。
-func magenta() -> Int { let p = shot(); return stride(from: 0, to: p.count, by: 4).filter { p[$0] > 190 && p[$0 + 1] < 110 && p[$0 + 2] > 190 }.count }
+/// 測試圖示的洋紅色點數，完整顯示時約 960 點。選單列在非使用中的螢幕會變暗，所以比紅、藍和綠的差距，不看亮度。
+func magenta() -> Int { let p = shot(); return stride(from: 0, to: p.count, by: 4).filter { Int(p[$0]) - Int(p[$0 + 1]) > 50 && Int(p[$0 + 2]) - Int(p[$0 + 1]) > 50 }.count }
 func visible() -> Bool { magenta() > 400 }
 func absent() -> Bool { magenta() < 20 }
 func openTarget() { let task = Process(); task.executableURL = URL(fileURLWithPath: "/usr/bin/open"); task.arguments = ["-g", targetApp]; try! task.run(); task.waitUntilExit(); wait(2) }
@@ -32,6 +32,8 @@ func capture(_ name: String) { let bar = Process(); bar.executableURL = URL(file
     openTarget()
     app.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification)); wait(2)
     check("系統支援、有輔助使用權限", controller.problem == nil && ItemScanner.hasAccess(to: target))
+    // 執行中的 App 多時，第一次掃描會超過 2 秒。
+    for _ in 0..<16 where !controller.items.contains(where: { $0.id == target }) { wait(0.5) }
     check("掃描到測試圖示", controller.items.contains { $0.id == target }, controller.items.map(\.name))
     let count = magenta(); check("一開始看得到測試圖示", count > 400, count)
     let first = settings.profiles[0].id
