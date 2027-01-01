@@ -125,6 +125,8 @@ final class BarController: ObservableObject {
     }
 
     private func hideIfIdle() {
+        // 展開時才改成「不收回」，已經在跑的計時也要停。
+        guard settings.autoHideDelay > 0 else { hideTimer?.invalidate(); hideTimer = nil; return }
         if Self.isMouseInMenuBar || Self.isMenuOpen { lastBusy = Date() }
         else if Date().timeIntervalSince(lastBusy) >= Double(settings.autoHideDelay) { setReveal(.none) }
     }

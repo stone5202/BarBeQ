@@ -4,6 +4,13 @@
   <a href="CHANGELOG.md">繁體中文</a> · <strong>English</strong>
 </p>
 
+## 0.1.2 — 2027-01-01
+
+Fixes the Allow button doing nothing on macOS 27.3.
+
+- Starting with 27.3, macOS no longer shows a prompt for this permission. The Allow button now opens the right page in System Settings, and BarBeQ shows the steps for adding itself.
+- Turning off automatic collapse while icons are revealed no longer hides them right away.
+
 ## 0.1.1 — 2027-01-01
 
 Check for updates right from the skewer menu. The Icons pane now walks you through granting Accessibility access.

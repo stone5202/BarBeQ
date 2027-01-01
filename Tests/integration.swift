@@ -50,6 +50,8 @@ func capture(_ name: String) { let bar = Process(); bar.executableURL = URL(file
     controller.setReveal(.all); wait(1.2); check("顯示全部時會出現", visible())
     settings.autoHideDelay = 2; controller.setReveal(.all); wait(1); let early = controller.reveal; wait(2.5)
     check("時間到自動收回", early == .all && controller.reveal == .none && absent())
+    controller.setReveal(.all); wait(0.6); settings.autoHideDelay = 0; wait(1.2)
+    check("展開時改成不收回，不會馬上收起來", controller.reveal == .all); controller.setReveal(.none)
     settings.autoHideDelay = 0
     // 沒設定過的 App 後來才開，不能被擋住
     settings.setPlacement(.shown, of: target, in: first); settings.setPlacement(.collapsed, of: SystemItem.screenMirroring.key, in: first); wait(0.5)

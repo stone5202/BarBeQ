@@ -3,6 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."; OUT="${1:?要給輸出資料夾}"; mkdir -p "$OUT"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
+# 兩份同時管選單列時，要兩邊都不允許才會藏，截圖判斷會全部失準。
+! pgrep -x BarBeQ >/dev/null || { echo "請先結束 BarBeQ 再測試。" >&2; exit 1; }
 T="$(mktemp -d)"; RUN=$(uuidgen); ID=net.yuchenhome.barbeq.test.$RUN; TARGET=arm64-apple-macos27.0
 # 系統只留下「應用程式」資料夾裡的 App，所以測試用的兩個 App 要暫時放進去。
 A=/Applications/BarBeQ-Test-$RUN.app B=/Applications/BarBeQ-Target-$RUN.app

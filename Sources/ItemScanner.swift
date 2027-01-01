@@ -24,11 +24,12 @@ enum ItemScanner {
     }
 
     static func requestTrust() {
-        _ = hasAccess(prompt: true)
-        // 新版會自行顯示授權流程，切換到系統設定會蓋住提示。
-        if #unavailable(macOS 27.3) { openPrivacySettings() }
+        // 27.3 起系統不再跳出提示，也不會把 App 加進清單，只能請使用者自己按「＋」（2027-01-01 在 27.3.1 實測）。
+        if #unavailable(macOS 27.3) { _ = hasAccess(prompt: true) }
+        openPrivacySettings()
     }
 
+    /// 27.3 起，同一個網址會打開「覆蓋系統與App防護」。
     static func openPrivacySettings() {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
