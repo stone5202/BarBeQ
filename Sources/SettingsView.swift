@@ -1,5 +1,6 @@
 import ServiceManagement
 import SwiftUI
+import Sparkle
 import UniformTypeIdentifiers
 
 // 卡片與圖示方塊的樣子沿用 MyNetBatt、小壓縮。
@@ -41,9 +42,12 @@ struct SettingsView: View {
     static let size = CGSize(width: 700, height: 560)
     @ObservedObject var settings: Settings
     @ObservedObject var controller: BarController
+    let updater: SPUUpdater?
     @State var page = SettingsPage.items
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginProblem: String?
+    @State private var showingPermissionHelp = false
+    @State private var permissionRequest = 0
     @State private var deleting: Profile?
 
     var body: some View {
@@ -101,16 +105,55 @@ struct SettingsView: View {
             .pickerStyle(.segmented).labelsHidden()
         }
         note("收起：按烤肉串才出現。隱藏：按住 ⌥ 再按烤肉串才出現。同一個 App 的圖示會一起收；時鐘和控制中心由系統固定顯示。有圖示收著時，「正在播放」這類即時動態也會暫時不見，展開就回來。")
-        if !controller.isTrusted {
-            HStack {
-                note("macOS 要允許「輔助使用」，BarBeQ 才查得到哪些 App 有圖示。沒有允許時會列出所有開著的 App，收起功能一樣能用。按「允許…」後，在系統設定的清單裡打開 BarBeQ，再回到這裡。")
-                Spacer(minLength: 12)
-                Button("允許…") { ItemScanner.requestTrust() }
+        if !controller.hasFullAccess {
+            HStack(spacing: 8) {
+                Text("輔助使用權限")
+                Button {
+                    showingPermissionHelp.toggle()
+                } label: {
+                    Image(systemName: "questionmark.circle").font(.title3)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("輔助使用權限說明")
+                .help("輔助使用權限說明")
+                .popover(isPresented: $showingPermissionHelp) { permissionHelp }
+                Spacer()
+                Button("允許…") {
+                    ItemScanner.requestTrust()
+                    permissionRequest += 1
+                }
             }
             .padding(12).cardSurface()
+            .task(id: permissionRequest) {
+                guard permissionRequest > 0 else { return }
+                // 系統提示不一定讓設定視窗失去焦點。只在按下按鈕後短暫檢查。
+                for _ in 0..<30 {
+                    do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                    if ItemScanner.hasAccess() { controller.rescan(); return }
+                }
+                controller.rescan()
+            }
         }
         placementCard("App", controller.listedItems(for: profile), profile)
         placementCard("系統", ItemScanner.systemItems, profile)
+    }
+
+    private var permissionHelp: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("為什麼需要輔助使用？").font(.headline)
+            Text("BarBeQ 用這項權限辨識並點開選單列圖示。即使不授權，你仍可手動收起圖示。")
+            if #available(macOS 27.3, *) {
+                Text("按「允許…」會向 macOS 申請控制所有 App。你也可以在系統中只允許指定的 App。")
+                Text("沒看到提示？到「隱私權與安全性 → 覆蓋系統與 App 防護」，按「＋」從「應用程式」加入 BarBeQ。")
+            } else {
+                Text("到「隱私權與安全性 → 輔助使用」開啟 BarBeQ。若清單中沒有，按「＋」從「應用程式」加入。")
+            }
+            Button("打開系統設定") {
+                showingPermissionHelp = false
+                ItemScanner.openPrivacySettings()
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true).frame(width: 300).padding(16)
     }
 
     private func placementCard(_ title: String, _ items: [BarItem], _ profile: Profile) -> some View {
@@ -229,10 +272,34 @@ struct SettingsView: View {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 112, height: 112).accessibilityHidden(true)
             Text("BarBeQ").font(.title.bold())
             Text("版本 \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")").foregroundStyle(.secondary)
-            note("把選單列的圖示串起來收好。BarBeQ 不連網路，也不記錄你的操作。\n隱藏圖示用的是 macOS 沒有公開的功能，系統更新後可能暫時失效；那時圖示會全部照常顯示。")
+            if let updater { UpdateControls(updater: updater) }
+            note("BarBeQ 不記錄你的操作。\n隱藏圖示用的是 macOS 沒有公開的功能，系統更新後可能暫時失效；那時圖示會全部照常顯示。")
                 .multilineTextAlignment(.center).frame(maxWidth: 380)
         }
         .frame(maxWidth: .infinity).padding(.top, 30)
+    }
+}
+
+private struct UpdateControls: View {
+    let updater: SPUUpdater
+    @State private var canCheck = false
+    @State private var automatic = false
+
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 20) {
+                Toggle("自動檢查新版本", isOn: Binding(
+                    get: { automatic },
+                    set: { updater.automaticallyChecksForUpdates = $0 }
+                )).toggleStyle(.switch)
+                Button("立即檢查") { updater.checkForUpdates() }.disabled(!canCheck)
+            }
+            Text("開啟後每天向 GitHub 檢查一次，確認更新後才會下載安裝。")
+                .font(.callout).foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 8)
+        .onReceive(updater.publisher(for: \.canCheckForUpdates)) { canCheck = $0 }
+        .onReceive(updater.publisher(for: \.automaticallyChecksForUpdates)) { automatic = $0 }
     }
 }
 

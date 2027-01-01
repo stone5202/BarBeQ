@@ -8,12 +8,26 @@
 	<key>CFBundleExecutable</key><string>BarBeQ</string>
 	<key>CFBundleIconFile</key><string>AppIcon</string>
 	<key>CFBundlePackageType</key><string>APPL</string>
-	<key>CFBundleShortVersionString</key><string>0.1</string>
-	<key>CFBundleVersion</key><string>1</string>
+	<key>CFBundleShortVersionString</key><string>0.1.1</string>
+	<key>CFBundleVersion</key><string>2</string>
 	<key>CFBundleDevelopmentRegion</key><string>zh-Hant</string>
 	<key>LSMinimumSystemVersion</key><string>27.0</string>
 	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 	<key>LSUIElement</key><true/>
 	<key>NSHighResolutionCapable</key><true/>
+	<key>SUFeedURL</key>
+	<string>https://github.com/stone5202/BarBeQ/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>p4fg6govsr1BLVd8tOn0MMxEsPotuFIuf26LDts0X04=</string>
+	<key>SUEnableAutomaticChecks</key>
+	<false/>
+	<key>SUAllowsAutomaticUpdates</key>
+	<false/>
+	<key>SURequireSignedFeed</key>
+	<true/>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
 </dict>
 </plist>

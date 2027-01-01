@@ -8,7 +8,7 @@ final class BarController: ObservableObject {
     let settings: Settings
     @Published private(set) var reveal = Reveal.none
     @Published private(set) var items: [BarItem] = []
-    @Published private(set) var isTrusted = ItemScanner.isTrusted
+    @Published private(set) var hasFullAccess = ItemScanner.hasAccess()
     /// 沒辦法隱藏時的說明；nil 表示正常。
     @Published private(set) var problem: String?
     @Published private(set) var situation = Situation()
@@ -22,6 +22,7 @@ final class BarController: ObservableObject {
     private var hoverTimer: Timer?
     private var mouseMonitor: Any?
     private var displayTask: Task<Void, Never>?
+    private var delayedScan: Task<Void, Never>?
     private var scanTask: Task<Void, Never>?
     private var powerSource: CFRunLoopSource?
     private var subscriptions = Set<AnyCancellable>()
@@ -71,17 +72,22 @@ final class BarController: ObservableObject {
     }
 
     /// 結束前把圖示全部還回去。
-    func stop() { restriction?.stop(); restriction = nil; applied = nil }
+    func stop() { delayedScan?.cancel(); scanTask?.cancel(); restriction?.stop(); restriction = nil; applied = nil }
 
     func rescan() {
-        isTrusted = ItemScanner.isTrusted
-        Task { items = await ItemScanner.scan() }
+        hasFullAccess = ItemScanner.hasAccess()
+        scanTask?.cancel()
+        scanTask = Task { [weak self] in
+            let result = await ItemScanner.scan()
+            guard !Task.isCancelled else { return }
+            self?.items = result
+        }
     }
 
     /// 剛打開的 App 要等一下才會放上圖示；連續打開好幾個時只掃描一次。
     private func rescanSoon() {
-        scanTask?.cancel()
-        scanTask = Task { [weak self] in
+        delayedScan?.cancel()
+        delayedScan = Task { [weak self] in
             try? await Task.sleep(for: .seconds(2))
             if !Task.isCancelled { self?.rescan() }
         }

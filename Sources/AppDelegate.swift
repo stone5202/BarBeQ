@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import SwiftUI
+import Sparkle
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
@@ -8,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let settings = Settings()
     private(set) lazy var controller = BarController(settings: settings)
     private(set) var statusItem: NSStatusItem?
+    private var updates: SPUStandardUpdaterController?
     private var window: NSWindow?
     private var subscriptions = Set<AnyCancellable>()
 
@@ -29,6 +31,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         HotKeyManager.shared.registerAll()
         controller.start()
+        // 整合測試的 App 沒有更新來源。
+        if Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil {
+            updates = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+        }
         // 第一次打開還沒有任何設定，直接讓人選要收哪些。
         if settings.profiles.allSatisfy({ $0.placements.isEmpty }) { showSettings() }
     }
@@ -78,6 +84,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         menu.addItem(.separator())
         add("設定…", #selector(showSettings), to: menu).keyEquivalent = ","
+        if let updates {
+            let entry = menu.addItem(withTitle: "檢查更新…", action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)), keyEquivalent: "")
+            entry.target = updates
+        }
         add("結束 BarBeQ", #selector(quit), to: menu).keyEquivalent = "q"
         return menu
     }
@@ -103,7 +113,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         new.title = "BarBeQ 設定"
         new.titlebarAppearsTransparent = true; new.titleVisibility = .hidden
         new.isReleasedWhenClosed = false
-        let host = NSHostingView(rootView: SettingsView(settings: settings, controller: controller, page: page))
+        let host = NSHostingView(rootView: SettingsView(settings: settings, controller: controller, updater: updates?.updater, page: page))
         // 標題列不另外留空間，不然視窗底部會多出一條白邊。
         host.safeAreaRegions = []
         new.contentView = host

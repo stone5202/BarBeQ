@@ -12,11 +12,24 @@ struct BarItem: Identifiable, Equatable {
 
 /// 找出哪些 App 在選單列有圖示。系統只讓有「輔助使用」權限的 App 查詢。
 enum ItemScanner {
-    static var isTrusted: Bool { AXIsProcessTrusted() }
+    // 27.3 起，未指定目標的檢查即使只授權一個 App 也可能成功。
+    static func hasAccess(to bundleID: String? = nil, prompt: Bool = false) -> Bool {
+        var options: [String: Any] = [:]
+        if #available(macOS 27.3, *) {
+            let key = kAXTrustedCheckOptionTargetBundleIdentifier as String
+            options[key] = bundleID ?? (kAXTrustedCheckTargetAllApplications as String)
+        }
+        if prompt { options[kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String] = true }
+        return AXIsProcessTrustedWithOptions(options as CFDictionary)
+    }
 
-    /// 系統的詢問視窗通常只出現一次，之後呼叫只會把 BarBeQ 留在清單裡，所以一律再打開系統設定的那一頁。
     static func requestTrust() {
-        AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
+        _ = hasAccess(prompt: true)
+        // 新版會自行顯示授權流程，切換到系統設定會蓋住提示。
+        if #unavailable(macOS 27.3) { openPrivacySettings() }
+    }
+
+    static func openPrivacySettings() {
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
 
@@ -35,12 +48,19 @@ enum ItemScanner {
 
     /// 沒有權限時列出所有第三方 App 讓使用者自己認。某個 App 沒回應時最多等 0.3 秒，所以在背景執行。
     static func scan() async -> [BarItem] {
-        let trusted = isTrusted, own = Bundle.main.bundleIdentifier
+        let own = Bundle.main.bundleIdentifier
         let apps = NSWorkspace.shared.runningApplications.filter { $0.bundleIdentifier != nil && $0.bundleIdentifier != own && $0.bundleIdentifier != "com.apple.MenuBarAgent" }
         return await Task.detached {
+            let all = hasAccess()
+            let partial = !all && AXIsProcessTrusted()
             var seen = Set<String>()
             return apps.filter { app in
-                trusted ? !extras(of: app.processIdentifier).isEmpty : app.activationPolicy != .prohibited && !app.bundleIdentifier!.hasPrefix("com.apple.")
+                guard let id = app.bundleIdentifier else { return false }
+                if all || (partial && hasAccess(to: id)) {
+                    if let items = extras(of: app.processIdentifier) { return !items.isEmpty }
+                }
+                // 權限不足或目標拒絕存取時，仍可手動設定第三方 App。
+                return app.activationPolicy != .prohibited && !id.hasPrefix("com.apple.")
             }
             .filter { seen.insert($0.bundleIdentifier!).inserted }
             .map { BarItem(id: $0.bundleIdentifier!, name: $0.localizedName ?? $0.bundleIdentifier!, followsOthers: $0.bundleURL.map { !InstallLocation.isKept($0.path) } ?? false) }
@@ -50,16 +70,21 @@ enum ItemScanner {
 
     /// 替使用者按一下某個 App 的圖示。選單開著時這個呼叫不會回來，所以在背景執行。
     static func press(_ bundleID: String) {
-        guard isTrusted, let pid = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.processIdentifier else { return }
-        Task.detached { if let item = extras(of: pid).first { AXUIElementPerformAction(item, kAXPressAction as CFString) } }
+        guard hasAccess(to: bundleID), let pid = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.processIdentifier else { return }
+        Task.detached { if let item = extras(of: pid)?.first { AXUIElementPerformAction(item, kAXPressAction as CFString) } }
     }
 
-    private static func extras(of pid: pid_t) -> [AXUIElement] {
+    /// nil 表示目標拒絕存取，和確定沒有圖示分開處理。
+    private static func extras(of pid: pid_t) -> [AXUIElement]? {
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.3)
         var bar: CFTypeRef?, children: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(app, "AXExtrasMenuBar" as CFString, &bar) == .success, let bar, CFGetTypeID(bar) == AXUIElementGetTypeID(),
-              AXUIElementCopyAttributeValue(bar as! AXUIElement, kAXChildrenAttribute as CFString, &children) == .success else { return [] }
+        let result = AXUIElementCopyAttributeValue(app, "AXExtrasMenuBar" as CFString, &bar)
+        guard result != .apiDisabled else { return nil }
+        guard result == .success, let bar, CFGetTypeID(bar) == AXUIElementGetTypeID() else { return [] }
+        let childResult = AXUIElementCopyAttributeValue(bar as! AXUIElement, kAXChildrenAttribute as CFString, &children)
+        guard childResult != .apiDisabled else { return nil }
+        guard childResult == .success else { return [] }
         return children as? [AXUIElement] ?? []
     }
 }

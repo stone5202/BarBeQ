@@ -2,7 +2,7 @@
 import AppKit
 import SwiftUI
 setvbuf(stdout, nil, _IONBF, 0)
-let out = CommandLine.arguments[1], targetApp = CommandLine.arguments[2], target = "net.yuchenhome.barbeq.test.target"
+let out = CommandLine.arguments[1], targetApp = CommandLine.arguments[2], target = CommandLine.arguments[3]
 _ = MainActor.assumeIsolated { NSApplication.shared.setActivationPolicy(.accessory) }
 func wait(_ seconds: Double) { RunLoop.main.run(until: Date().addingTimeInterval(seconds)) }
 var failures = 0
@@ -31,7 +31,7 @@ func capture(_ name: String) { let bar = Process(); bar.executableURL = URL(file
     let app = AppDelegate.shared, settings = app.settings, controller = app.controller
     openTarget()
     app.applicationDidFinishLaunching(Notification(name: NSApplication.didFinishLaunchingNotification)); wait(2)
-    check("系統支援、有輔助使用權限", controller.problem == nil && controller.isTrusted)
+    check("系統支援、有輔助使用權限", controller.problem == nil && ItemScanner.hasAccess(to: target))
     check("掃描到測試圖示", controller.items.contains { $0.id == target }, controller.items.map(\.name))
     let count = magenta(); check("一開始看得到測試圖示", count > 400, count)
     let first = settings.profiles[0].id
