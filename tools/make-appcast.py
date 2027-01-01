@@ -1,4 +1,4 @@
-"""Package an ad hoc release and sign both the ZIP and the Sparkle feed."""
+"""Package an ad hoc release and sign both the DMG and the Sparkle feed."""
 import email.utils
 import os
 from pathlib import Path
@@ -32,20 +32,15 @@ def release_notes(path):
     match = re.search(r"^## " + re.escape(version) + r" — [^\n]+\n(.*?)(?=^## |\Z)", text, re.M | re.S)
     if not match or not match[1].strip():
         raise SystemExit(f"{path} 缺少 {version} 更新紀錄")
-    return escape(re.sub(r"^- ", "• ", match[1].strip(), flags=re.M))
+    return escape(re.sub(r"^- ", "• ", match[1].strip().replace("**", ""), flags=re.M))
 
 
 base = info["SUFeedURL"].removesuffix("/latest/download/appcast.xml")
-url = f"{base}/download/v{version}/BarBeQ.zip"
+url = f"{base}/download/v{version}/BarBeQ.dmg"
 with tempfile.TemporaryDirectory(dir="build") as work:
-    archive = Path(work) / "BarBeQ.zip"
+    archive = Path(work) / "BarBeQ.dmg"
     feed = Path(work) / "appcast.xml"
-    subprocess.run(["ditto", "-c", "-k", "--keepParent", "--norsrc", app, archive], check=True)
-    # iCloud 會為工作目錄的 App 加上 Finder 屬性，驗證使用者實際解開的內容。
-    with tempfile.TemporaryDirectory() as extracted:
-        subprocess.run(["ditto", "-x", "-k", archive, extracted], check=True)
-        subprocess.run(["codesign", "--verify", "--deep", "--strict",
-                        Path(extracted) / app.name], check=True)
+    subprocess.run(["bash", "tools/make-dmg.sh", archive], check=True)
     signature = subprocess.check_output(sign + ["-p", archive], text=True).strip()
     subprocess.run(sign + ["--verify", archive, signature], check=True)
     feed.write_text(f'''<?xml version="1.0" encoding="utf-8"?>
