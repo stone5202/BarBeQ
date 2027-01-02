@@ -20,4 +20,12 @@ check("指定 App 優先", all.active(in: Situation(hasExternalDisplay: true, fr
 check("沒有任何一組", [Profile]().active(in: Situation()) == nil)
 check("安裝位置", InstallLocation.isKept("/Applications/Orca.app/Contents/x.app") && InstallLocation.isKept("/System/Library/a.app") && !InstallLocation.isKept("/Users/a/Applications/x.app") && !InstallLocation.isKept("/Applications2/x.app"))
 let data = try! JSONEncoder().encode(all); check("存檔再讀回一樣", try! JSONDecoder().decode([Profile].self, from: data) == all)
+var order = Profile(name: "測試", grillOrder: ["a", "b", "c", "d"])
+order.move("c", onto: "a", visible: ["a", "c"])
+check("篩選排序保留未列出的圖示位置", order.grillOrder == ["c", "b", "a", "d"])
+order.move("c", onto: "d", visible: ["a", "b", "c", "d"])
+check("往後拖到最後一格", order.grillOrder == ["b", "a", "d", "c"])
+order.grillPins = ["d"]
+check("固定優先且新圖示排在最後", order.orderedKeys(["b", "d", "e", "a"]) == ["d", "b", "a", "e"])
+check("舊情境缺少排序與固定欄位仍可讀取", (try? JSONDecoder().decode([Profile].self, from: data))?.first?.orderedKeys(["z", "a"]) == ["z", "a"])
 print(failures == 0 ? "全部通過" : "\(failures) 項失敗"); exit(failures == 0 ? 0 : 1)

@@ -9,6 +9,7 @@ final class Settings: ObservableObject {
     @Published var pinnedProfile: UUID? { didSet { defaults.set(pinnedProfile?.uuidString, forKey: "pinnedProfile") } }
     /// 展開後幾秒自動收回；0 表示不收回。
     @Published var autoHideDelay: Int { didSet { defaults.set(autoHideDelay, forKey: "autoHideDelay") } }
+    @Published var grillOnClick: Bool { didSet { defaults.set(grillOnClick, forKey: "grillOnClick") } }
     @Published var revealOnHover: Bool { didSet { defaults.set(revealOnHover, forKey: "revealOnHover") } }
 
     init(defaults: UserDefaults = .standard) {
@@ -16,6 +17,7 @@ final class Settings: ObservableObject {
         defaults.register(defaults: ["autoHideDelay": 10])
         pinnedProfile = defaults.string(forKey: "pinnedProfile").flatMap(UUID.init)
         autoHideDelay = max(0, defaults.integer(forKey: "autoHideDelay"))
+        grillOnClick = defaults.bool(forKey: "grillOnClick")
         revealOnHover = defaults.bool(forKey: "revealOnHover")
         let data = defaults.data(forKey: "profiles")
         let stored = data.flatMap { try? JSONDecoder().decode([Profile].self, from: $0) } ?? []
@@ -31,6 +33,18 @@ final class Settings: ObservableObject {
     func setPlacement(_ placement: Placement, of key: String, in id: UUID) {
         guard let index = profiles.firstIndex(where: { $0.id == id }) else { return }
         profiles[index].placements[key] = placement == .shown ? nil : placement
+    }
+
+    func toggleGrillPin(_ key: String, in id: UUID) {
+        guard let index = profiles.firstIndex(where: { $0.id == id }) else { return }
+        var pins = profiles[index].grillPins ?? []
+        if !pins.insert(key).inserted { pins.remove(key) }
+        profiles[index].grillPins = pins
+    }
+
+    func moveGrillItem(_ source: String, onto target: String, visible: [String], in id: UUID) {
+        guard let index = profiles.firstIndex(where: { $0.id == id }) else { return }
+        profiles[index].move(source, onto: target, visible: visible)
     }
 
     func addProfile(copying id: UUID?) -> UUID {

@@ -2,11 +2,11 @@ import AppKit
 
 /// 選單列上的烤肉串：收起時是實心的肉，展開時只剩外框。
 enum SkewerIcon {
-    static func image(isOpen: Bool) -> NSImage {
+    static func image(isOpen: Bool, tilt: CGFloat = 0) -> NSImage {
         let image = NSImage(size: NSSize(width: 20, height: 18), flipped: false) { _ in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
             NSColor.black.set()
-            context.translateBy(x: 10, y: 9); context.rotate(by: .pi / 5)
+            context.translateBy(x: 10, y: 9); context.rotate(by: .pi / 5 + tilt)
             let stick = NSBezierPath(); stick.lineWidth = 1.3; stick.lineCapStyle = .round
             // 竹籤分段畫，展開時才不會穿過空心的肉。
             for (from, to) in [(-10.2, -6.6), (-2.6, -1.9), (1.9, 2.6), (6.6, 10.2)] { stick.move(to: NSPoint(x: from, y: 0)); stick.line(to: NSPoint(x: to, y: 0)) }

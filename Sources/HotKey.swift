@@ -11,8 +11,10 @@ struct HotKeyBinding: Codable, Equatable {
 }
 
 enum HotKeyAction: UInt32, CaseIterable {
-    case toggle = 1, showAll
-    var title: String { self == .toggle ? "展開／收起" : "顯示全部圖示" }
+    case toggle = 1, showAll, grill
+    var title: String {
+        switch self { case .toggle: "展開／收起"; case .showAll: "顯示全部圖示"; case .grill: "打開／關閉烤盤" }
+    }
     var defaultsKey: String { "hotKey.\(rawValue)" }
 }
 

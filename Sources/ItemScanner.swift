@@ -48,17 +48,22 @@ enum ItemScanner {
     }
 
     /// 沒有權限時列出所有第三方 App 讓使用者自己認。某個 App 沒回應時最多等 0.3 秒，所以在背景執行。
-    static func scan() async -> [BarItem] {
+    static func scan(previous: [BarItem]) async -> [BarItem] {
         let own = Bundle.main.bundleIdentifier
         let apps = NSWorkspace.shared.runningApplications.filter { $0.bundleIdentifier != nil && $0.bundleIdentifier != own && $0.bundleIdentifier != "com.apple.MenuBarAgent" }
         return await Task.detached {
+            let known = Set(previous.map(\.id))
             let all = hasAccess()
             let partial = !all && AXIsProcessTrusted()
             var seen = Set<String>()
             return apps.filter { app in
                 guard let id = app.bundleIdentifier else { return false }
                 if all || (partial && hasAccess(to: id)) {
-                    if let items = extras(of: app.processIdentifier) { return !items.isEmpty }
+                    switch extras(of: app.processIdentifier) {
+                    case .items(let items): return !items.isEmpty
+                    case .timeout: return known.contains(id)
+                    case .denied: break
+                    }
                 }
                 // 權限不足或目標拒絕存取時，仍可手動設定第三方 App。
                 return app.activationPolicy != .prohibited && !id.hasPrefix("com.apple.")
@@ -71,21 +76,32 @@ enum ItemScanner {
 
     /// 替使用者按一下某個 App 的圖示。選單開著時這個呼叫不會回來，所以在背景執行。
     static func press(_ bundleID: String) {
-        guard hasAccess(to: bundleID), let pid = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.processIdentifier else { return }
-        Task.detached { if let item = extras(of: pid)?.first { AXUIElementPerformAction(item, kAXPressAction as CFString) } }
+        Task.detached {
+            if let item = firstIcon(bundleID) { AXUIElementPerformAction(item, kAXPressAction as CFString) }
+        }
     }
 
-    /// nil 表示目標拒絕存取，和確定沒有圖示分開處理。
-    private static func extras(of pid: pid_t) -> [AXUIElement]? {
+    static func firstIcon(_ bundleID: String) -> AXUIElement? {
+        guard hasAccess(to: bundleID) else { return nil }
+        for app in NSRunningApplication.runningApplications(withBundleIdentifier: bundleID) {
+            if case .items(let items) = extras(of: app.processIdentifier), let item = items.first { return item }
+        }
+        return nil
+    }
+
+    private enum ScanResult { case items([AXUIElement]), timeout, denied }
+    private static func extras(of pid: pid_t) -> ScanResult {
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.3)
         var bar: CFTypeRef?, children: CFTypeRef?
         let result = AXUIElementCopyAttributeValue(app, "AXExtrasMenuBar" as CFString, &bar)
-        guard result != .apiDisabled else { return nil }
-        guard result == .success, let bar, CFGetTypeID(bar) == AXUIElementGetTypeID() else { return [] }
+        if result == .cannotComplete { return .timeout }
+        if result == .apiDisabled { return .denied }
+        guard result == .success, let bar, CFGetTypeID(bar) == AXUIElementGetTypeID() else { return .items([]) }
         let childResult = AXUIElementCopyAttributeValue(bar as! AXUIElement, kAXChildrenAttribute as CFString, &children)
-        guard childResult != .apiDisabled else { return nil }
-        guard childResult == .success else { return [] }
-        return children as? [AXUIElement] ?? []
+        if childResult == .cannotComplete { return .timeout }
+        if childResult == .apiDisabled { return .denied }
+        guard childResult == .success else { return .items([]) }
+        return .items(children as? [AXUIElement] ?? [])
     }
 }

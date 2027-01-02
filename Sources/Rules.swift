@@ -41,6 +41,33 @@ struct Profile: Codable, Identifiable, Equatable {
     /// 沒列出的圖示一律顯示，新裝的 App 才不會不見。
     var placements: [String: Placement] = [:]
 
+    // 舊版情境沒有這兩個欄位，讀入時沿用預設順序。
+    var grillOrder: [String]?
+    var grillPins: Set<String>?
+
+    func isPinned(_ key: String) -> Bool { grillPins?.contains(key) == true }
+
+    func orderedKeys(_ keys: [String]) -> [String] {
+        var remaining = Set(keys)
+        let saved = (grillOrder ?? []).filter { remaining.remove($0) != nil }
+        let ordered = saved + keys.filter { remaining.remove($0) != nil }
+        return ordered.filter(isPinned) + ordered.filter { !isPinned($0) }
+    }
+
+    /// 只調整目前看得見的同組位置，保留未啟動、搜尋未命中的 App 順序。
+    mutating func move(_ source: String, onto target: String, visible: [String]) {
+        guard source != target, isPinned(source) == isPinned(target) else { return }
+        var group = orderedKeys(visible).filter { isPinned($0) == isPinned(source) }
+        guard let from = group.firstIndex(of: source), let to = group.firstIndex(of: target) else { return }
+        group.remove(at: from)
+        group.insert(source, at: to)
+        let slots = Set(group)
+        var replacement = group.makeIterator()
+        grillOrder = orderedKeys((grillOrder ?? []) + visible).map {
+            slots.contains($0) ? replacement.next() ?? $0 : $0
+        }
+    }
+
     func placement(of key: String) -> Placement { placements[key] ?? .shown }
 
     func matches(_ now: Situation) -> Bool {

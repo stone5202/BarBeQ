@@ -4,6 +4,12 @@
   <a href="CHANGELOG.md">繁體中文</a> · <strong>English</strong>
 </p>
 
+## 0.2.0 — 2027-01-02
+
+- Pin and reorder icons per profile. Browse supported app menus inside the panel. The skewer animates on open and close and respects Reduce Motion.
+- Shift-click the skewer to search menu bar icons and right-click a result to change its placement in the current profile. You can swap the click actions or record a shortcut.
+- Keep previously detected icons when a running app temporarily stops responding.
+
 ## 0.1.3 — 2027-01-01
 
 Updates no longer make you allow access again.

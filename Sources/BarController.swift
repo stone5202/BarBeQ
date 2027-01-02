@@ -20,6 +20,7 @@ final class BarController: ObservableObject {
     private var lastBusy = Date()
     private var hideTimer: Timer?
     private var hoverTimer: Timer?
+    private var pendingPress: Task<Void, Never>?
     private var mouseMonitor: Any?
     private var displayTask: Task<Void, Never>?
     private var delayedScan: Task<Void, Never>?
@@ -72,13 +73,13 @@ final class BarController: ObservableObject {
     }
 
     /// 結束前把圖示全部還回去。
-    func stop() { delayedScan?.cancel(); scanTask?.cancel(); restriction?.stop(); restriction = nil; applied = nil }
+    func stop() { pendingPress?.cancel(); delayedScan?.cancel(); scanTask?.cancel(); restriction?.stop(); restriction = nil; applied = nil }
 
     func rescan() {
         hasFullAccess = ItemScanner.hasAccess()
         scanTask?.cancel()
         scanTask = Task { [weak self] in
-            let result = await ItemScanner.scan()
+            let result = await ItemScanner.scan(previous: self?.items ?? [])
             guard !Task.isCancelled else { return }
             self?.items = result
         }
@@ -105,6 +106,7 @@ final class BarController: ObservableObject {
     // MARK: 展開與收回
 
     func setReveal(_ value: Reveal) {
+        pendingPress?.cancel()
         reveal = value
         apply()
         hideTimer?.invalidate(); hideTimer = nil
@@ -118,10 +120,18 @@ final class BarController: ObservableObject {
 
     /// 展開後替使用者打開某個 App 的選單；沒有權限時只展開。
     func open(_ key: String) {
-        setReveal(activeProfile.placement(of: key) == .hidden ? .all : .collapsed)
+        pendingPress?.cancel()
+        let placement = activeProfile.placement(of: key)
+        if placement != .shown {
+            setReveal(placement == .hidden ? .all : max(reveal, .collapsed))
+        }
         guard !key.hasPrefix(SystemItem.prefix) else { return }
         // 等圖示回到選單列才按得到。
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { ItemScanner.press(key) }
+        pendingPress = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled, let self, activeProfile.isVisible(key, reveal: reveal) else { return }
+            ItemScanner.press(key)
+        }
     }
 
     private func hideIfIdle() {

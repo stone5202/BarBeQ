@@ -104,7 +104,7 @@ struct SettingsView: View {
             }
             .pickerStyle(.segmented).labelsHidden()
         }
-        note("收起：按烤肉串才出現。隱藏：按住 ⌥ 再按烤肉串才出現。同一個 App 的圖示會一起收；時鐘和控制中心由系統固定顯示。有圖示收著時，「正在播放」這類即時動態也會暫時不見，展開就回來。")
+        note("收起：展開時才出現。隱藏：按住 ⌥ 再按烤肉串才出現。同一個 App 的圖示會一起收；時鐘和控制中心由系統固定顯示。有圖示收著時，「正在播放」這類即時動態也會暫時不見，展開就回來。")
         if !controller.hasFullAccess {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
@@ -194,6 +194,13 @@ struct SettingsView: View {
 
     @ViewBuilder private var behaviorPage: some View {
         VStack(spacing: 0) {
+            row("點一下烤肉串") {
+                Picker("點一下烤肉串", selection: $settings.grillOnClick) {
+                    Text("展開／收起").tag(false)
+                    Text("打開烤盤").tag(true)
+                }.pickerStyle(.segmented).labelsHidden().fixedSize()
+            }
+            Divider().padding(.leading, 14)
             row("展開後自動收回") {
                 Picker("展開後自動收回", selection: $settings.autoHideDelay) {
                     Text("5 秒").tag(5); Text("10 秒").tag(10); Text("30 秒").tag(30); Text("不收回").tag(0)
@@ -204,6 +211,7 @@ struct SettingsView: View {
             row("滑鼠停在選單列時展開") { Toggle("滑鼠停在選單列時展開", isOn: $settings.revealOnHover).labelsHidden().toggleStyle(.switch) }
         }
         .cardSurface()
+        note(settings.grillOnClick ? "⇧ 點擊可展開或收起圖示。" : "⇧ 點擊可打開烤盤，搜尋圖示或調整收納位置。")
         note("滑鼠還在選單列上，或有選單開著時，不會收回。")
         Text("快捷鍵").font(.headline)
         VStack(spacing: 0) {

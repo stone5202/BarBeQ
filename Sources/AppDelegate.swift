@@ -4,7 +4,10 @@ import SwiftUI
 import Sparkle
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSPopoverDelegate {
+    private let grill = NSPopover()
+    private var skewerMotion: Task<Void, Never>?
+    private var dismissedAt: TimeInterval = -1
     static let shared = AppDelegate()
     let settings = Settings()
     private(set) lazy var controller = BarController(settings: settings)
@@ -20,13 +23,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         item.button?.action = #selector(clicked)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         statusItem = item
-        controller.$reveal.combineLatest(controller.$problem).sink { [weak item] reveal, problem in
+        controller.$reveal.combineLatest(controller.$problem, settings.$grillOnClick).sink { [weak item] reveal, problem, primary in
             item?.button?.image = SkewerIcon.image(isOpen: reveal != .none)
-            item?.button?.toolTip = problem ?? (reveal == .none ? "按一下展開收起來的圖示" : "按一下收起來")
-            item?.button?.setAccessibilityLabel(reveal == .none ? "展開收起來的圖示" : "收起圖示")
+            let toggle = reveal == .none ? "展開收起來的圖示" : "收起圖示"
+            let title = primary ? "打開烤盤" : toggle
+            item?.button?.toolTip = problem ?? "\(title) · ⇧ 點擊\(primary ? toggle : "打開烤盤")"
+            item?.button?.setAccessibilityLabel(title)
         }.store(in: &subscriptions)
         HotKeyManager.shared.onAction = { [weak self] action in
             guard let controller = self?.controller else { return }
+            if action == .grill { self?.toggleGrill(); return }
+            self?.grill.close()
             action == .toggle ? controller.toggle() : controller.setReveal(controller.reveal == .all ? .none : .all)
         }
         HotKeyManager.shared.registerAll()
@@ -46,9 +53,61 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     @objc private func clicked() {
         let event = NSApp.currentEvent
-        if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true { showMenu() }
-        else if event?.modifierFlags.contains(.option) == true { controller.setReveal(controller.reveal == .all ? .none : .all) }
-        else { controller.toggle() }
+        let flags = event?.modifierFlags ?? []
+        if event?.type == .rightMouseUp || flags.contains(.control) { grill.close(); showMenu() }
+        else if flags.contains(.option) { grill.close(); controller.setReveal(controller.reveal == .all ? .none : .all) }
+        else if flags.contains(.shift) != settings.grillOnClick {
+            // 點回狀態列時 transient 可能在 mouseDown 就已關閉。
+            if (event?.timestamp ?? 0) - dismissedAt > 0.3 { toggleGrill() }
+        } else { grill.close(); controller.toggle() }
+    }
+
+    @objc func toggleGrill() {
+        if grill.isShown { grill.close(); return }
+        guard let button = statusItem?.button else { return }
+        controller.rescan()
+        showGrill(relativeTo: button)
+    }
+
+    func showGrill(relativeTo button: NSView) {
+        grill.behavior = .transient
+        grill.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        grill.delegate = self
+        grill.contentViewController = NSHostingController(rootView: GrillView(
+            settings: settings, controller: controller,
+            close: { [weak self] in self?.grill.close() },
+            preferences: { [weak self] in self?.showSettings() }))
+        grill.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        grill.contentViewController?.view.window?.makeKey()
+        turnSkewer(opening: true)
+    }
+
+    func popoverWillClose(_ notification: Notification) {
+        if let event = NSApp.currentEvent, event.type == .leftMouseDown { dismissedAt = event.timestamp }
+        turnSkewer(opening: false)
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        grill.contentViewController = nil
+    }
+
+    // 開合烤盤時竹籤往相反方向輕轉再回正。只在動作期間更新圖示。
+    private func turnSkewer(opening: Bool) {
+        skewerMotion?.cancel()
+        guard let button = statusItem?.button else { return }
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            button.image = SkewerIcon.image(isOpen: controller.reveal != .none)
+            return
+        }
+        skewerMotion = Task { [weak button, weak self] in
+            for step in 0...14 {
+                guard !Task.isCancelled, let self, let button else { return }
+                let t = CGFloat(step) / 14
+                let tilt = (opening ? 0.42 : -0.42) * sin(t * .pi * 2) * (1 - t)
+                button.image = SkewerIcon.image(isOpen: controller.reveal != .none, tilt: tilt)
+                try? await Task.sleep(for: .milliseconds(16))
+            }
+        }
     }
 
     // MARK: 右鍵選單
@@ -63,6 +122,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func makeMenu() -> NSMenu {
         let menu = NSMenu()
         if let problem = controller.problem { menu.addItem(withTitle: problem, action: nil, keyEquivalent: ""); menu.addItem(.separator()) }
+        add("打開烤盤", #selector(toggleGrill), to: menu)
         add(controller.reveal == .none ? "展開" : "收起", #selector(toggleReveal), to: menu)
         add("顯示全部圖示", #selector(revealAll), to: menu)
         let profile = controller.activeProfile

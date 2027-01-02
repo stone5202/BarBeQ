@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <sub>0.1.3 beta · macOS 27 or later · Apple silicon · Interface in Traditional Chinese · Free, MIT License</sub>
+  <sub>0.2.0 beta · macOS 27 or later · Apple silicon · Interface in Traditional Chinese · Free, MIT License</sub>
 </p>
 
 <p align="center">
@@ -60,6 +60,16 @@ No cleaning up afterwards. The icons tuck themselves away after a few seconds.
 <p align="center">
   <img src="docs/screenshots/behavior.png" width="700" alt="Settings for automatic collapse, reveal on hover, keyboard shortcuts and launch at login">
 </p>
+
+### Grill panel
+
+![Grill panel](docs/screenshots/grill.png)
+
+Shift-click the skewer or use its context menu. Type to search all icons and press Return for the first match. Right-click an icon to change its placement in this profile. In settings, swap the primary click or record a shortcut.
+
+Pin favorites from the context menu. They appear first, even in the collected view. Drag one icon onto another in the same group to reorder it. Each profile remembers its own pins and order. This does not rearrange the macOS menu bar.
+
+For apps with accessible menus, browse commands and submenus inside the panel. The original menu remains available from the context menu, and BarBeQ falls back to it for unsupported apps. The skewer turns on opening and closing unless Reduce Motion is on.
 
 ## Install
 
